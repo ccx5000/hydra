@@ -76,6 +76,24 @@
 - Custom themes with a built-in editor and a theme store
 - Available in more than 30 languages
 
+## Self-hosted backend
+
+This launcher can talk to a self-hosted Hydra API (for example
+[entitybtw/hydra-selfhosted](https://github.com/entitybtw/hydra-selfhosted))
+instead of the official Hydra Cloud API.
+
+Build the launcher with:
+
+```env
+MAIN_VITE_API_URL=https://your-self-hosted-server
+MAIN_VITE_SELFHOSTED=1
+```
+
+In this mode the sign-in dialog becomes a local username/password form that
+calls `/auth/login` and `/auth/register` on your server. The server URL can be
+changed from that dialog and is remembered between launches. Cloud saves,
+library sync and achievements use the same API endpoints as Hydra Cloud.
+
 ## Build from source and contributing
 
 Please, refer to our Documentation pages: [docs.hydralauncher.gg](https://docs.hydralauncher.gg/knowledge)

@@ -44,6 +44,7 @@ import path from "node:path";
 import UserAgent from "user-agents";
 import { HydraApi } from "./hydra-api";
 import { logger } from "./logger";
+import { selfHostedAuthWindowHtml } from "./selfhosted-auth-window";
 import {
   addSteamGridDbCacheControl,
   isSteamGridDbArtworkRequest,
@@ -96,6 +97,7 @@ export class WindowManager {
     () => void
   >();
   private static authWindow: Electron.BrowserWindow | null = null;
+  private static selfHostedAuthWindow: Electron.BrowserWindow | null = null;
   private static retroAchievementsConnectionWindow: Electron.BrowserWindow | null =
     null;
   private static deferredMainMaximize = false;
@@ -1153,6 +1155,70 @@ export class WindowManager {
     this.mainWindow?.webContents.send("on-open-add-friend-modal");
   }
 
+  public static openSelfHostedAuthWindow(page: AuthPage) {
+    if (page !== AuthPage.SignIn) {
+      const baseUrl = HydraApi.getSelfHostedBaseUrl();
+      if (baseUrl) {
+        shell.openExternal(`${baseUrl}/web/dashboard`);
+      }
+      return;
+    }
+
+    const parentWindow =
+      this.bigPicture && !this.bigPicture.isDestroyed()
+        ? this.bigPicture
+        : this.mainWindow;
+
+    if (!parentWindow || parentWindow.isDestroyed()) return;
+
+    if (this.selfHostedAuthWindow && !this.selfHostedAuthWindow.isDestroyed()) {
+      this.selfHostedAuthWindow.focus();
+      return;
+    }
+
+    const authWindow = new BrowserWindow({
+      width: AUTH_WINDOW_CONTENT_WIDTH,
+      height: AUTH_WINDOW_CONTENT_HEIGHT,
+      backgroundColor: "#1c1c1c",
+      parent: parentWindow,
+      modal: true,
+      show: false,
+      maximizable: false,
+      resizable: false,
+      minimizable: false,
+      webPreferences: {
+        preload: path.join(__dirname, "../preload/index.mjs"),
+        sandbox: false,
+      },
+    });
+
+    this.selfHostedAuthWindow = authWindow;
+    authWindow.removeMenu();
+
+    authWindow.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(
+        selfHostedAuthWindowHtml()
+      )}`
+    );
+
+    authWindow.once("ready-to-show", () => {
+      authWindow.show();
+    });
+
+    authWindow.once("closed", () => {
+      this.selfHostedAuthWindow = null;
+      if (!parentWindow.isDestroyed()) {
+        parentWindow.focus();
+      }
+    });
+  }
+
+  public static closeSelfHostedAuthWindow() {
+    if (this.selfHostedAuthWindow && !this.selfHostedAuthWindow.isDestroyed()) {
+      this.selfHostedAuthWindow.close();
+    }
+  }
+
   private static bindAuthNavigation(
     contents: Electron.WebContents,
     closeWindow: () => void
@@ -1174,6 +1240,11 @@ export class WindowManager {
   }
 
   public static openAuthWindow(page: AuthPage, searchParams: URLSearchParams) {
+    if (HydraApi.isSelfHostedAuthEnabled()) {
+      this.openSelfHostedAuthWindow(page);
+      return;
+    }
+
     const parentWindow =
       this.bigPicture && !this.bigPicture.isDestroyed()
         ? this.bigPicture

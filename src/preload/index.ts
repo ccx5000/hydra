@@ -2192,6 +2192,22 @@ contextBridge.exposeInMainWorld("electron", {
   signOut: () => ipcRenderer.invoke("signOut"),
   openAuthWindow: (page: AuthPage) =>
     ipcRenderer.invoke("openAuthWindow", page),
+  selfHostedAuthenticate: (
+    serverUrl: string,
+    username: string,
+    password: string,
+    register: boolean
+  ) =>
+    ipcRenderer.invoke(
+      "selfHostedAuthenticate",
+      serverUrl,
+      username,
+      password,
+      register
+    ),
+  getSelfHostedDefaults: () => ipcRenderer.invoke("getSelfHostedDefaults"),
+  closeSelfHostedAuthWindow: () =>
+    ipcRenderer.invoke("closeSelfHostedAuthWindow"),
   minimizeAuthWindow: () => ipcRenderer.invoke("minimizeAuthWindow"),
   closeAuthWindow: () => ipcRenderer.invoke("closeAuthWindow"),
   onSignIn: (cb: () => void) => {
