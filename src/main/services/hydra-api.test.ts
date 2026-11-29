@@ -182,6 +182,7 @@ async function fixture(t: TestContext, apiUrl = "http://localhost:3000") {
     target: "node20",
     define: {
       "import.meta.env.MAIN_VITE_API_URL": JSON.stringify(apiUrl),
+      "import.meta.env.MAIN_VITE_SELFHOSTED": JSON.stringify(""),
     },
     plugins: [
       {

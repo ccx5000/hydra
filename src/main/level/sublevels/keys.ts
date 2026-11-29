@@ -5,6 +5,7 @@ export const levelKeys = {
   game: (shop: GameShop, objectId: string) => `${shop}:${objectId}`,
   user: "user",
   auth: "auth",
+  selfHostedBaseUrl: "selfHostedBaseUrl",
   themes: "themes",
   gameShopAssets: "gameShopAssets",
   artworkSelection: "artworkSelection",

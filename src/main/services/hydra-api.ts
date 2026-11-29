@@ -84,9 +84,22 @@ export class HydraApi {
         ? claims.userId
         : null;
     this.authContexts.activate(
-      trimTrailingSlashes(import.meta.env.MAIN_VITE_API_URL),
+      trimTrailingSlashes(
+        this.instance?.defaults.baseURL ?? import.meta.env.MAIN_VITE_API_URL
+      ),
       userId,
       generation
+    );
+  }
+
+  public static isSelfHostedAuthEnabled() {
+    return import.meta.env.MAIN_VITE_SELFHOSTED === "1";
+  }
+
+  public static getSelfHostedBaseUrl() {
+    return (
+      this.selfHostedBaseUrl ??
+      trimTrailingSlashes(import.meta.env.MAIN_VITE_API_URL ?? "")
     );
   }
 
@@ -141,6 +154,8 @@ export class HydraApi {
   private static secondsToMilliseconds(seconds: number) {
     return seconds * 1000;
   }
+
+  private static selfHostedBaseUrl: string | null = null;
 
   private static userAuth: HydraApiUserAuth = {
     authToken: "",
@@ -212,6 +227,101 @@ export class HydraApi {
 
     const { accessToken, expiresIn, refreshToken, workwondersJwt } = jsonData;
 
+    await this.signInWithTokens({
+      accessToken,
+      refreshToken,
+      expiresIn,
+      workwondersJwt,
+    });
+  }
+
+  static async selfHostedAuth(
+    serverUrl: string,
+    username: string,
+    password: string,
+    register: boolean
+  ) {
+    if (!this.isSelfHostedAuthEnabled()) {
+      throw new Error("Self-hosted API is not enabled");
+    }
+
+    const baseUrl = trimTrailingSlashes((serverUrl ?? "").trim());
+    if (!baseUrl) throw new Error("Server URL is required");
+    if (!username?.trim() || !password) {
+      throw new Error("Username and password are required");
+    }
+
+    const endpoint = register ? "/auth/register" : "/auth/login";
+
+    let data: {
+      accessToken?: string;
+      refreshToken?: string;
+      expiresIn?: number;
+    };
+
+    try {
+      const response = await axios.post(
+        `${baseUrl}${endpoint}`,
+        {
+          username: username.trim(),
+          password,
+        },
+        {
+          headers: { "User-Agent": `Hydra Launcher v${appVersion}` },
+          timeout: this.AUTH_REFRESH_TIMEOUT_MS,
+        }
+      );
+      data = response.data ?? {};
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const message = (
+          err.response?.data as { error?: string } | undefined
+        )?.error;
+        throw new Error(
+          message ??
+            (err.response
+              ? `HTTP ${err.response.status}`
+              : "Could not reach the server")
+        );
+      }
+      throw err;
+    }
+
+    if (!data.accessToken) {
+      throw new Error("Invalid server response");
+    }
+
+    const expiresIn =
+      data.expiresIn && data.expiresIn > 0
+        ? data.expiresIn
+        : 60 * 60 * 24 * 30;
+
+    if (this.getSelfHostedBaseUrl() !== baseUrl) {
+      this.selfHostedBaseUrl = baseUrl;
+      await db.put<string, string>(
+        levelKeys.selfHostedBaseUrl,
+        JSON.stringify(baseUrl),
+        { valueEncoding: "json" }
+      );
+    }
+
+    this.createInstance(baseUrl);
+
+    await this.signInWithTokens({
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken ?? "",
+      expiresIn,
+    });
+  }
+
+  private static async signInWithTokens(params: {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+    workwondersJwt?: string;
+  }) {
+    const { accessToken, expiresIn, refreshToken, workwondersJwt } = params;
+
     const generation = this.authContexts.invalidate();
     clearGamesPlaytimeState();
     this.userAuth = {
@@ -265,7 +375,7 @@ export class HydraApi {
         accessToken,
         refreshToken,
         tokenExpirationTimestamp,
-        workwondersJwt,
+        workwondersJwt: workwondersJwt ?? "",
       },
       generation
     ).catch((error) => {
@@ -371,13 +481,14 @@ export class HydraApi {
     }
   }
 
-  static async setupApi() {
+  private static createInstance(baseURL: string) {
     this.instance = axios.create({
-      baseURL: import.meta.env.MAIN_VITE_API_URL,
+      baseURL,
       headers: { "User-Agent": `Hydra Launcher v${appVersion}` },
     });
 
-    if (this.ADD_LOG_INTERCEPTOR) {
+    if (!this.ADD_LOG_INTERCEPTOR) return;
+
       this.instance.interceptors.request.use(
         (request) => {
           logger.log(" ---- REQUEST -----");
@@ -451,6 +562,29 @@ export class HydraApi {
         }
       );
     }
+
+  static async setupApi() {
+    if (this.isSelfHostedAuthEnabled()) {
+      this.selfHostedBaseUrl =
+        (await db
+          .get<string>(levelKeys.selfHostedBaseUrl, {
+            valueEncoding: "json",
+          })
+          .then((value) => {
+            try {
+              return JSON.parse(value) as string;
+            } catch {
+              return null;
+            }
+          })
+          .catch(() => null)) ?? null;
+    }
+
+    this.createInstance(
+      this.isSelfHostedAuthEnabled()
+        ? this.getSelfHostedBaseUrl()
+        : import.meta.env.MAIN_VITE_API_URL
+    );
 
     const result = await db.getMany<string>([levelKeys.auth, levelKeys.user], {
       valueEncoding: "json",

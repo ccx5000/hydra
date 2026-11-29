@@ -1408,6 +1408,17 @@ declare global {
     getAuth: () => Promise<Auth | null>;
     signOut: () => Promise<void>;
     openAuthWindow: (page: AuthPage) => Promise<void>;
+    selfHostedAuthenticate: (
+      serverUrl: string,
+      username: string,
+      password: string,
+      register: boolean
+    ) => Promise<{ ok: boolean }>;
+    getSelfHostedDefaults: () => Promise<{
+      serverUrl: string;
+      enabled: boolean;
+    }>;
+    closeSelfHostedAuthWindow: () => Promise<void>;
     minimizeAuthWindow: () => Promise<void>;
     closeAuthWindow: () => Promise<void>;
     onSignIn: (cb: () => void) => () => Electron.IpcRenderer;
