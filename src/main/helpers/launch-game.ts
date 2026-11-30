@@ -37,6 +37,7 @@ import { UmuUpdater } from "@main/services/umu-updater";
 import { updateGameRecord } from "@main/services/game-record-updater";
 import { dispatchSteamProtocolLaunch } from "@main/services/steam-integration/steam-protocol-launch-dispatch";
 import { resolveSteamProtocolLaunch } from "@main/services/steam-integration/steam-protocol-launch";
+import { buildSteamGameLaunchUrl } from "@main/services/steam-integration/steam-installation-core";
 import { CommonRedistManager } from "@main/services/common-redist-manager";
 import { runAchievementMetadataExport } from "@main/services/achievements/metadata-export";
 import {
@@ -1043,6 +1044,37 @@ const launchGameWithCloudSaveChecks = async (
       error: dispatchResult.error,
     });
     return dispatchResult.value;
+  }
+
+  if (shop === "steam") {
+    if (launchOptions?.includes("%command%") || useMangohud || useGamemode) {
+      logger.warn(
+        "Steam protocol launch delegates command wrappers to Steam settings",
+        {
+          objectId,
+          hasCommandWrapper: launchOptions?.includes("%command%") === true,
+          useMangohud,
+          useGamemode,
+        }
+      );
+    }
+
+    try {
+      await shell.openExternal(
+        buildSteamGameLaunchUrl(objectId, launchOptions)
+      );
+      logger.info("Launched game through Steam protocol", {
+        objectId,
+        executablePath: parsedPath,
+      });
+      return null;
+    } catch (error) {
+      logger.warn("Steam protocol launch failed, falling back to direct launch", {
+        objectId,
+        executablePath: parsedPath,
+        error,
+      });
+    }
   }
 
   return launchResolvedGame(
