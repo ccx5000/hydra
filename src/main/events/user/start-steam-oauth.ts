@@ -1,4 +1,5 @@
 import { HydraApi, logger } from "@main/services";
+import { shell } from "electron";
 import { openSteamOpenIdWindow } from "@main/services/steam-integration/steam-store-session";
 import { steamSyncOrchestrator } from "@main/services/steam-integration/steam-sync-orchestrator";
 import { registerEvent } from "../register-event";
@@ -27,6 +28,15 @@ const startSteamOAuth = async (
   _event: Electron.IpcMainInvokeEvent,
   lng: string
 ) => {
+  if (HydraApi.isSelfHostedAuthEnabled()) {
+    const baseUrl = HydraApi.getSelfHostedBaseUrl();
+    if (baseUrl) {
+      await shell.openExternal(`${baseUrl}/web/dashboard`);
+      return;
+    }
+    throw new Error("self-hosted server url not configured");
+  }
+
   try {
     const { authorizationUrl } = await HydraApi.get<{
       authorizationUrl: string;

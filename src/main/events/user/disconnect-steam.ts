@@ -84,14 +84,20 @@ const disconnectSteam = async (
   const steamOnlyObjectIdSet = new Set(steamOnlyObjectIds);
   const lastTimePlayedByGameKey = new Map<string, Date | null>();
 
-  try {
-    await HydraApi.delete(
-      `${OAUTH_ENDPOINT}?deleteImportedData=${deleteImportedData}`
+  if (HydraApi.isSelfHostedAuthEnabled()) {
+    steamSyncLogger.log(
+      "Skipping Steam disconnect API call on self-hosted instance"
     );
-  } catch (error) {
-    const message = getErrorMessage(error);
-    steamSyncLogger.error("Failed to disconnect Steam", error);
-    throw new Error(message ?? "steam-disconnect-failed");
+  } else {
+    try {
+      await HydraApi.delete(
+        `${OAUTH_ENDPOINT}?deleteImportedData=${deleteImportedData}`
+      );
+    } catch (error) {
+      const message = getErrorMessage(error);
+      steamSyncLogger.error("Failed to disconnect Steam", error);
+      throw new Error(message ?? "steam-disconnect-failed");
+    }
   }
 
   const localUpdates: [string, Game][] = [];

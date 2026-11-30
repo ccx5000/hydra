@@ -96,6 +96,23 @@ export class HydraApi {
     return import.meta.env.MAIN_VITE_SELFHOSTED === "1";
   }
 
+  public static getOfficialApiBaseUrl() {
+    return (
+      trimTrailingSlashes(import.meta.env.MAIN_VITE_OFFICIAL_API_URL ?? "") ||
+      "https://hydra-api-us-east-1.losbroxas.org"
+    );
+  }
+
+  private static resolveUrl(url: string) {
+    if (
+      this.isSelfHostedAuthEnabled() &&
+      url.startsWith("/catalogue")
+    ) {
+      return `${this.getOfficialApiBaseUrl()}${url}`;
+    }
+    return url;
+  }
+
   public static getSelfHostedBaseUrl() {
     return (
       this.selfHostedBaseUrl ??
@@ -856,7 +873,7 @@ export class HydraApi {
     const generation = await this.validateOptions(options);
     const config = this.requestConfig(options, generation);
     return this.instance
-      .get<T>(url, {
+      .get<T>(this.resolveUrl(url), {
         ...config,
         params,
         headers: {
@@ -880,7 +897,7 @@ export class HydraApi {
     const generation = await this.validateOptions(options);
     const config = this.requestConfig(options, generation);
     return this.instance
-      .get<T>(url, {
+      .get<T>(this.resolveUrl(url), {
         ...config,
         params,
         headers: {
@@ -907,7 +924,7 @@ export class HydraApi {
   ) {
     const generation = await this.validateOptions(options);
     return this.instance
-      .post<T>(url, data, this.requestConfig(options, generation))
+      .post<T>(this.resolveUrl(url), data, this.requestConfig(options, generation))
       .then((response) => {
         this.assertRequestScope(options, generation);
         return response.data;
@@ -922,7 +939,7 @@ export class HydraApi {
   ) {
     const generation = await this.validateOptions(options);
     return this.instance
-      .post<T>(url, data, this.requestConfig(options, generation))
+      .post<T>(this.resolveUrl(url), data, this.requestConfig(options, generation))
       .then((response) => {
         this.assertRequestScope(options, generation);
         return { status: response.status, data: response.data };
@@ -937,7 +954,7 @@ export class HydraApi {
   ) {
     const generation = await this.validateOptions(options);
     return this.instance
-      .put<T>(url, data, this.requestConfig(options, generation))
+      .put<T>(this.resolveUrl(url), data, this.requestConfig(options, generation))
       .then((response) => {
         this.assertRequestScope(options, generation);
         return response.data;
@@ -952,7 +969,7 @@ export class HydraApi {
   ) {
     const generation = await this.validateOptions(options);
     return this.instance
-      .patch<T>(url, data, this.requestConfig(options, generation))
+      .patch<T>(this.resolveUrl(url), data, this.requestConfig(options, generation))
       .then((response) => {
         this.assertRequestScope(options, generation);
         return response.data;
@@ -963,7 +980,7 @@ export class HydraApi {
   static async delete<T = any>(url: string, options?: HydraApiOptions) {
     const generation = await this.validateOptions(options);
     return this.instance
-      .delete<T>(url, this.requestConfig(options, generation))
+      .delete<T>(this.resolveUrl(url), this.requestConfig(options, generation))
       .then((response) => {
         this.assertRequestScope(options, generation);
         return response.data;
