@@ -79,9 +79,11 @@ export class HydraApi {
 
   private static activateAuthContext(generation: number) {
     const claims = jwt.decode(this.userAuth.authToken);
+    const claimId = (value: unknown): string | null =>
+      typeof value === "string" && value.length > 0 ? value : null;
     const userId =
-      claims && typeof claims === "object" && typeof claims.userId === "string"
-        ? claims.userId
+      claims && typeof claims === "object"
+        ? (claimId(claims.userId) ?? claimId(claims.sub))
         : null;
     this.authContexts.activate(
       trimTrailingSlashes(
