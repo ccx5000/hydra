@@ -103,6 +103,9 @@ Steam Web API key); the launcher's "Connect Steam" action opens it.
 
 ## Build from source and contributing
 
+A step-by-step build guide (including the self-hosted setup) is available in
+[BUILDING.md](BUILDING.md).
+
 Please, refer to our Documentation pages: [docs.hydralauncher.gg](https://docs.hydralauncher.gg/knowledge)
 
 Official builds are published for Windows and Linux only. There are no official macOS builds for now.
