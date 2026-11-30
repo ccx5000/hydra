@@ -94,6 +94,13 @@ calls `/auth/login` and `/auth/register` on your server. The server URL can be
 changed from that dialog and is remembered between launches. Cloud saves,
 library sync and achievements use the same API endpoints as Hydra Cloud.
 
+Catalogue data (featured games, search, tags, genres, similar games) is still
+served by the official Hydra API, which the self-hosted server does not
+implement. Set `MAIN_VITE_OFFICIAL_API_URL` to override that base URL.
+
+Connecting Steam happens in the web dashboard of your instance (SteamID64 and
+Steam Web API key); the launcher's "Connect Steam" action opens it.
+
 ## Build from source and contributing
 
 Please, refer to our Documentation pages: [docs.hydralauncher.gg](https://docs.hydralauncher.gg/knowledge)
